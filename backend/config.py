@@ -22,7 +22,11 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     DEBUG: bool = True
     SECRET_KEY: str = ""
-    ALLOWED_ORIGINS: str = "http://localhost:3000"
+    ALLOWED_ORIGINS: str = (
+        "http://localhost:3000,"
+        "https://green-path-opal.vercel.app,"
+        "https://eco-sense-ai-zeta.vercel.app"
+    )
 
     # --- JWT ---
     JWT_SECRET_KEY: str = ""

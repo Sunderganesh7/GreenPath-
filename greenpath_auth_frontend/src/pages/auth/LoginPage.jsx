@@ -40,15 +40,21 @@ export const LoginPage = () => {
     setPassword(demoPw);
   };
 
+  const backToEcoSenseUrl =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:8000'
+      : 'https://eco-sense-ai-zeta.vercel.app/';
+
   return (
     <div className="min-h-screen w-full bg-[#0b0f19] flex items-center justify-center p-5 relative">
       {/* Top-Left Navigation Button */}
       <a
-        href="http://localhost:8000"
+        href={backToEcoSenseUrl}
         onClick={(e) => {
           if (!e.ctrlKey && !e.metaKey && !e.shiftKey) {
             e.preventDefault();
-            window.location.href = 'http://localhost:8000';
+            window.location.href = backToEcoSenseUrl;
           }
         }}
         id="auth-back-btn"

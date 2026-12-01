@@ -3,7 +3,15 @@
  * Manages HTTP communication with the Flask MVC Auth backend.
  */
 
-const BASE_URL = '/api/v1';
+const isLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+const BASE_URL = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api/v1`
+  : isLocalhost
+    ? '/api/v1'
+    : 'https://greenpath-e3hu.onrender.com/api/v1';
 
 async function request(endpoint, options = {}) {
   const token = localStorage.getItem('greenpath_access_token');
