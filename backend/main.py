@@ -12,6 +12,7 @@ Production-ready FastAPI application with:
 import logging
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request, status, HTTPException
@@ -142,14 +143,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 # ================================================================
 # STATIC FILE SERVING (output images, uploads)
 # ================================================================
+upload_dir = Path(settings.UPLOAD_FOLDER).resolve()
+upload_dir.mkdir(parents=True, exist_ok=True)
+output_dir = Path(settings.OUTPUT_FOLDER).resolve()
+output_dir.mkdir(parents=True, exist_ok=True)
+
 app.mount(
     "/uploads",
-    StaticFiles(directory=settings.UPLOAD_FOLDER),
+    StaticFiles(directory=str(upload_dir)),
     name="uploads",
 )
 app.mount(
     "/outputs",
-    StaticFiles(directory=settings.OUTPUT_FOLDER),
+    StaticFiles(directory=str(output_dir)),
     name="outputs",
 )
 
