@@ -597,8 +597,8 @@
     <div class="auth-container">
 
         <!-- Top-Left Navigation Button -->
-        <a href="http://localhost:8000"
-           onclick="if(!event.ctrlKey && !event.metaKey && !event.shiftKey){event.preventDefault(); window.location.href='http://localhost:8000';}"
+        <a href="https://eco-sense-ai-zeta.vercel.app/"
+           onclick="if(!event.ctrlKey && !event.metaKey && !event.shiftKey){event.preventDefault(); var isLocal=(window.location.hostname==='localhost'||window.location.hostname==='127.0.0.1'); window.location.href=isLocal?'http://localhost:8000':'https://eco-sense-ai-zeta.vercel.app/';}"
            class="auth-back-btn"
            id="auth-back-btn"
            title="Back to Eco Sense AI">
@@ -908,8 +908,8 @@
 
 
                 <li class="menu-item menu-item-back-ecosense" style="margin-bottom: 8px;">
-                    <a href="http://localhost:8000"
-                       onclick="if(!event.ctrlKey && !event.metaKey && !event.shiftKey){event.preventDefault(); window.location.href='http://localhost:8000';}"
+                    <a href="https://eco-sense-ai-zeta.vercel.app/"
+                       onclick="if(!event.ctrlKey && !event.metaKey && !event.shiftKey){event.preventDefault(); var isLocal=(window.location.hostname==='localhost'||window.location.hostname==='127.0.0.1'); window.location.href=isLocal?'http://localhost:8000':'https://eco-sense-ai-zeta.vercel.app/';}"
                        id="back-to-ecosense-btn"
                        class="btn-back-ecosense"
                        title="Back to Eco Sense AI">

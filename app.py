@@ -715,8 +715,27 @@ def login():
             session["user"] = user_data
             session["jwt_token"] = user_data.get("jwt_token")
             return redirect("/overview")
-        else:
-            error = message
+
+        # Database-independent Demo Login fallback when MySQL is offline
+        from backend.services.auth_service import (
+            _get_demo_email,
+            _verify_demo_password,
+            create_access_token,
+            DEMO_USER_ID,
+        )
+        if email.strip().lower() == _get_demo_email() and _verify_demo_password(password):
+            jwt_tok = create_access_token({"sub": DEMO_USER_ID})
+            session["user"] = {
+                "id": 1,
+                "name": "System Admin",
+                "email": _get_demo_email(),
+                "role": "Admin",
+                "jwt_token": jwt_tok,
+            }
+            session["jwt_token"] = jwt_tok
+            return redirect("/overview")
+
+        error = message
             
     return render_template("index.html", active_tab="login", error=error, success_msg=success_msg)
 
