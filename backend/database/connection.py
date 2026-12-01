@@ -6,6 +6,7 @@ No MongoDB, no SQLite fallback, and no retry loops.
 """
 
 import os
+import time
 import logging
 from contextlib import contextmanager
 from typing import Generator, Any
@@ -25,9 +26,15 @@ MYSQL_USER = os.environ.get("MYSQL_USER", "root")
 MYSQL_PASSWORD = os.environ.get("MYSQL_PASSWORD", "")
 MYSQL_DATABASE = os.environ.get("MYSQL_DATABASE", "greenpath_ai")
 
+_mysql_offline_until = 0.0
+
 
 def is_mysql_online() -> bool:
-    """Checks if MySQL server is reachable."""
+    """Checks if MySQL server is reachable, caching offline state briefly to avoid per-request stalls."""
+    global _mysql_offline_until
+    now = time.monotonic()
+    if now < _mysql_offline_until:
+        return False
     try:
         import pymysql
         conn = pymysql.connect(
@@ -35,11 +42,13 @@ def is_mysql_online() -> bool:
             port=MYSQL_PORT,
             user=MYSQL_USER,
             password=MYSQL_PASSWORD,
-            connect_timeout=3
+            connect_timeout=2,
         )
         conn.close()
+        _mysql_offline_until = 0.0
         return True
     except Exception as e:
+        _mysql_offline_until = now + 30.0
         logger.warning(f"MySQL connection check failed: {e}")
         return False
 
@@ -50,6 +59,8 @@ def get_db_cursor(commit_on_success: bool = True) -> Generator[Any, None, None]:
     Context manager that provides a PyMySQL dictionary-style cursor
     connected to the 'greenpath_ai' database.
     """
+    if not is_mysql_online():
+        raise ConnectionError("MySQL server is offline.")
     import pymysql
     import pymysql.cursors
     conn = pymysql.connect(

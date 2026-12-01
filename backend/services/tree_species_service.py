@@ -24,8 +24,13 @@ def _load_tree_species_model():
     Loads ONLY models/tree_species.pt (no fallback to other models).
     """
     import torch
-    _orig_load = torch.load
-    torch.load = lambda *args, **kwargs: _orig_load(*args, **{**kwargs, 'weights_only': False})
+    if not getattr(torch.load, "_greenpath_patched", False):
+        _orig_load = torch.load
+        def _safe_load(*args, **kwargs):
+            kwargs["weights_only"] = False
+            return _orig_load(*args, **kwargs)
+        _safe_load._greenpath_patched = True
+        torch.load = _safe_load
 
     from ultralytics import YOLO
 

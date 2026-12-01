@@ -29,9 +29,13 @@ logger = logging.getLogger(__name__)
 def _load_yolo_model():
     """Load YOLO model once and cache it."""
     import torch
-    # Monkeypatch torch.load to bypass weights_only default (PyTorch 2.6+) for custom YOLO models
-    _orig_load = torch.load
-    torch.load = lambda *args, **kwargs: _orig_load(*args, **{**kwargs, 'weights_only': False})
+    if not getattr(torch.load, "_greenpath_patched", False):
+        _orig_load = torch.load
+        def _safe_load(*args, **kwargs):
+            kwargs["weights_only"] = False
+            return _orig_load(*args, **kwargs)
+        _safe_load._greenpath_patched = True
+        torch.load = _safe_load
 
     from ultralytics import YOLO
 
@@ -174,14 +178,10 @@ def detect_trees(
     # YOLO default is 640. We scale it up if the image is large.
     max_dim = max(img_h, img_w)
     
-    # Determine a suitable imgsz (must be multiple of 32 for YOLO)
-    # We cap at 1536 to prevent Out of Memory errors, but allow high res for aerial images
-    if max_dim > 1536:
-        dynamic_imgsz = 1536
-    elif max_dim > 1280:
-        dynamic_imgsz = 1280
+    # Cap inference size to 1024 to stay within container memory & timeout limits
+    if max_dim >= 1024:
+        dynamic_imgsz = 1024
     elif max_dim > 640:
-        # Snap to nearest multiple of 32
         dynamic_imgsz = ((max_dim + 31) // 32) * 32
     else:
         dynamic_imgsz = 640
@@ -229,11 +229,10 @@ def detect_trees(
             f"0 trees detected on first pass. Attempting fallback detection with higher resolution "
             f"and lower confidence for small/dense trees..."
         )
-        # Increase resolution to catch tiny trees, up to 2560
-        fallback_imgsz = min(((max_dim + 31) // 32) * 32, 2560)
-        # Ensure we actually increase it if the first pass was already maxed out
-        if fallback_imgsz <= dynamic_imgsz and fallback_imgsz < 2560:
-            fallback_imgsz = min(dynamic_imgsz + 512, 2560)
+        # Cap fallback resolution at 1280 to prevent OOM on CPU instances
+        fallback_imgsz = min(((max_dim + 31) // 32) * 32, 1280)
+        if fallback_imgsz <= dynamic_imgsz and fallback_imgsz < 1280:
+            fallback_imgsz = min(dynamic_imgsz + 256, 1280)
             
         # Lower confidence slightly to catch faint/small trees, but not too low to avoid false positives
         fallback_conf = max(0.12, conf_threshold - 0.13)

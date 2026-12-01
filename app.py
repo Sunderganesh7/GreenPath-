@@ -53,9 +53,8 @@ os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 # Run database setup on server boot
 init_db()
 
-# Preload Tree Species YOLO model once during server startup
-from backend.services.tree_species_service import init_tree_species_model, detect_tree_species
-init_tree_species_model()
+# Tree Species YOLO model is lazy-loaded on first Tree Species request
+# to avoid exhausting 512MB worker RAM on startup.
 
 # -------------------------------
 # Authentication Decorator
@@ -86,6 +85,7 @@ def run_full_analysis(image_path):
     and stores the results in the Flask session.
     """
     from backend.services.detection_service import detect_trees
+    import gc
     import math
 
     key = get_tracker_key()
@@ -96,6 +96,7 @@ def run_full_analysis(image_path):
 
     # 1. Advanced Tree Health & Count Detection
     result = detect_trees(image_path, OUTPUT_FOLDER, original_size=original_size)
+    gc.collect()
     tree_count = result["tree_count"]
     
     # Bounding Boxes for spatial calculations (unscaled relative to processing image size)

@@ -1161,7 +1161,11 @@
 
                         <h4>YOLOv8 Detection Overlay</h4>
 
+                        {% if yolo_tree_output_image %}
                         <img src="/outputs/{{ yolo_tree_output_image }}" alt="YOLOv8 Output Image">
+                        {% else %}
+                        <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">Upload an image to view YOLOv8 tree detection results.</div>
+                        {% endif %}
 
                     </div>
 
@@ -1863,7 +1867,11 @@
 
                         <h3><span>🔥</span> Density Heatmap Spatial Analysis</h3>
 
+                        {% if tree_heatmap_image %}
                         <img src="/outputs/{{ tree_heatmap_image }}" alt="Tree Density Heatmap" style="margin-bottom: 12px;">
+                        {% else %}
+                        <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; margin-bottom: 12px;">Upload an image to generate tree density heatmap.</div>
+                        {% endif %}
 
                         
 
@@ -1919,7 +1927,11 @@
 
                                 <div class="pipeline-stage-title">STG 1 // INPUT 512x512</div>
 
+                                {% if pipeline_original_image %}
                                 <img src="/outputs/{{ pipeline_original_image }}" alt="Pipeline Original Resize">
+                                {% else %}
+                                <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px;">Pending upload</div>
+                                {% endif %}
 
                             </div>
 
@@ -1927,7 +1939,11 @@
 
                                 <div class="pipeline-stage-title">STG 2 // GRAYSCALE</div>
 
+                                {% if pipeline_gray_image %}
                                 <img src="/outputs/{{ pipeline_gray_image }}" alt="Pipeline Grayscale">
+                                {% else %}
+                                <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px;">Pending upload</div>
+                                {% endif %}
 
                             </div>
 
@@ -1935,7 +1951,11 @@
 
                                 <div class="pipeline-stage-title">STG 3 // GAUSSIAN BLUR</div>
 
+                                {% if pipeline_preprocessed_image %}
                                 <img src="/outputs/{{ pipeline_preprocessed_image }}" alt="Pipeline Blur">
+                                {% else %}
+                                <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px;">Pending upload</div>
+                                {% endif %}
 
                             </div>
 
@@ -1943,7 +1963,11 @@
 
                                 <div class="pipeline-stage-title">STG 4 // THRESHOLD MASK</div>
 
+                                {% if pipeline_tree_mask_image %}
                                 <img src="/outputs/{{ pipeline_tree_mask_image }}" alt="Pipeline Tree Mask">
+                                {% else %}
+                                <div style="padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px;">Pending upload</div>
+                                {% endif %}
 
                             </div>
 
@@ -2043,7 +2067,11 @@
 
                         <div class="image-viewer" style="background: none; border: none; padding: 0;">
 
+                            {% if optimal_path_image %}
                             <img src="/outputs/{{ optimal_path_image }}" alt="Optimal Planting Pathway Mapping" style="max-height: 290px;">
+                            {% else %}
+                            <div style="padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px;">Upload an image to generate optimal planting pathway.</div>
+                            {% endif %}
 
                             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); margin-top: 10px;">GRIDPATH // ROUTE_SUCCESSFULLY_GENERATED</span>
 
@@ -2165,13 +2193,21 @@
                     <div class="cyber-card" style="display: flex; flex-direction: column;">
                         <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 16px; color: var(--text-main); border-bottom: 1px solid var(--border-color); padding-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Vegetation Mask</h3>
                         <div style="background: rgba(0,0,0,0.3); border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); flex-grow: 1; display: flex; align-items: center; justify-content: center; padding: 12px; min-height: 300px;">
+                            {% if green_img %}
                             <img src="/outputs/{{ green_img }}" alt="Vegetation Mask" style="width: 100%; display: block; max-height: 400px; object-fit: contain;">
+                            {% else %}
+                            <div style="color: var(--text-muted); font-size: 13px;">Upload an image to view vegetation mask.</div>
+                            {% endif %}
                         </div>
                     </div>
                     <div class="cyber-card" style="display: flex; flex-direction: column;">
                         <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 16px; color: var(--text-muted); border-bottom: 1px solid var(--border-color); padding-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Non-Vegetation Mask</h3>
                         <div style="background: rgba(0,0,0,0.3); border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); flex-grow: 1; display: flex; align-items: center; justify-content: center; padding: 12px; min-height: 300px;">
+                            {% if non_green_img %}
                             <img src="/outputs/{{ non_green_img }}" alt="Non-Vegetation Mask" style="width: 100%; display: block; max-height: 400px; object-fit: contain;">
+                            {% else %}
+                            <div style="color: var(--text-muted); font-size: 13px;">Upload an image to view non-vegetation mask.</div>
+                            {% endif %}
                         </div>
                     </div>
                 </div>

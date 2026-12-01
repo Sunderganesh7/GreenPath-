@@ -1,0 +1,9 @@
+{
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "destination": "https://greenpath-1-wfv6.onrender.com/$1",
+      "permanent": false
+    }
+  ]
+}
