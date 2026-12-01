@@ -178,13 +178,8 @@ def detect_trees(
     # YOLO default is 640. We scale it up if the image is large.
     max_dim = max(img_h, img_w)
     
-    # Cap inference size to 1024 to stay within container memory & timeout limits
-    if max_dim >= 1024:
-        dynamic_imgsz = 1024
-    elif max_dim > 640:
-        dynamic_imgsz = ((max_dim + 31) // 32) * 32
-    else:
-        dynamic_imgsz = 640
+    # Cap inference size to 640 on CPU/container deployments to prevent worker timeouts (>120s) and OOM
+    dynamic_imgsz = 640
         
     conf_threshold = getattr(settings, 'YOLO_CONFIDENCE', 0.25)
     # Use a permissive IOU for NMS to allow overlapping trees in dense forests
@@ -229,10 +224,8 @@ def detect_trees(
             f"0 trees detected on first pass. Attempting fallback detection with higher resolution "
             f"and lower confidence for small/dense trees..."
         )
-        # Cap fallback resolution at 1280 to prevent OOM on CPU instances
-        fallback_imgsz = min(((max_dim + 31) // 32) * 32, 1280)
-        if fallback_imgsz <= dynamic_imgsz and fallback_imgsz < 1280:
-            fallback_imgsz = min(dynamic_imgsz + 256, 1280)
+        # Cap fallback resolution at 800 to prevent CPU timeout (>120s) and OOM
+        fallback_imgsz = 800
             
         # Lower confidence slightly to catch faint/small trees, but not too low to avoid false positives
         fallback_conf = max(0.12, conf_threshold - 0.13)
