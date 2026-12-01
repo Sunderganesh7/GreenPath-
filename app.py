@@ -53,8 +53,12 @@ os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 # Run database setup on server boot
 init_db()
 
-# Tree Species YOLO model is lazy-loaded on first Tree Species request
-# to avoid exhausting 512MB worker RAM on startup.
+# Preload primary tree-detection YOLO model once at worker startup so first upload does not time out
+try:
+    from backend.services.detection_service import _load_yolo_model
+    _load_yolo_model()
+except Exception as _yolo_boot_err:
+    print(f"Warning: primary YOLO preload skipped: {_yolo_boot_err}")
 
 # -------------------------------
 # Authentication Decorator

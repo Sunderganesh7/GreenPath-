@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 def _load_yolo_model():
     """Load YOLO model once and cache it."""
     import torch
+    try:
+        torch.set_num_threads(1)
+    except Exception:
+        pass
     if not getattr(torch.load, "_greenpath_patched", False):
         _orig_load = torch.load
         def _safe_load(*args, **kwargs):
@@ -216,41 +220,9 @@ def detect_trees(
     logger.info(f"Raw Detections (pre-NMS): {raw_count}")
     logger.info(f"Final Detections (post-NMS & conf): {final_count}")
     
-    # ---------------------------------------------------------
-    # FALLBACK DETECTION STRATEGY
-    # ---------------------------------------------------------
-    if final_count == 0 and max_dim > 640:
-        logger.warning(
-            f"0 trees detected on first pass. Attempting fallback detection with higher resolution "
-            f"and lower confidence for small/dense trees..."
-        )
-        # Cap fallback resolution at 800 to prevent CPU timeout (>120s) and OOM
-        fallback_imgsz = 800
-            
-        # Lower confidence slightly to catch faint/small trees, but not too low to avoid false positives
-        fallback_conf = max(0.12, conf_threshold - 0.13)
-        
-        logger.info(f"Fallback imgsz: {fallback_imgsz}")
-        logger.info(f"Fallback conf: {fallback_conf}")
-        
-        results = model(
-            image, 
-            conf=fallback_conf, 
-            iou=nms_iou,
-            imgsz=fallback_imgsz, 
-            verbose=False
-        )
-        res = results[0]
-        final_count = len(res.boxes) if res.boxes is not None else 0
-        logger.info(f"Fallback Final Detections: {final_count}")
-        
-        if final_count == 0:
-            logger.warning(
-                f"Still 0 trees detected after fallback. Possible reasons:\n"
-                f"- Image lacks trees matching training distribution.\n"
-                f"- Trees are too small even at imgsz={fallback_imgsz}.\n"
-                f"- Dense canopy might look like a single texture rather than individual trees."
-            )
+    # Single-pass YOLO inference at imgsz=640 keeps CPU latency well under worker timeout
+    if final_count == 0:
+        logger.warning("0 trees detected on pass at imgsz=640.")
             
     logger.info("=================================")
 
