@@ -1,8 +1,10 @@
 """
 GreenPath AI — Authentication Service
-JWT token creation, verification, password hashing, and user management.
+JWT token creation, verification, password hashing, and database-independent demo authentication.
 """
 
+import hashlib
+import hmac
 import logging
 from datetime import datetime, timedelta
 from typing import Optional
@@ -19,6 +21,36 @@ logger = logging.getLogger(__name__)
 # Password hashing context (bcrypt)
 # ----------------------------------------------------------------
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+DEMO_USER_ID = "demo-admin-001"
+DEMO_PASSWORD_SHA256 = "a8c5831310b5ec3f051c33cbc27adadd07d290207ddb2590d5dadc57b1228e43"
+
+
+def _get_jwt_secret() -> str:
+    return settings.JWT_SECRET_KEY or settings.SECRET_KEY or "greenpath-demo-jwt-secret"
+
+
+def _get_demo_email() -> str:
+    return (settings.ADMIN_EMAIL or "admin@greenpath.ai").strip().lower()
+
+
+def _build_demo_user() -> UserDocument:
+    return UserDocument(
+        id=DEMO_USER_ID,
+        name=settings.ADMIN_NAME or "System Admin",
+        email=_get_demo_email(),
+        role=UserRole.ADMIN,
+        is_active=True,
+    )
+
+
+def _verify_demo_password(plain_password: str) -> bool:
+    if not plain_password:
+        return False
+    if settings.ADMIN_PASSWORD:
+        return hmac.compare_digest(plain_password, settings.ADMIN_PASSWORD)
+    digest = hashlib.sha256(plain_password.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(digest, DEMO_PASSWORD_SHA256)
 
 
 # ================================================================
@@ -46,7 +78,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
         expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     to_encode.update({"exp": expire, "type": "access"})
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(to_encode, _get_jwt_secret(), algorithm=settings.JWT_ALGORITHM)
 
 
 def create_refresh_token(data: dict) -> str:
@@ -54,7 +86,7 @@ def create_refresh_token(data: dict) -> str:
     to_encode = data.copy()
     expire = datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     to_encode.update({"exp": expire, "type": "refresh"})
-    return jwt.encode(to_encode, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+    return jwt.encode(to_encode, _get_jwt_secret(), algorithm=settings.JWT_ALGORITHM)
 
 
 def decode_token(token: str) -> Optional[dict]:
@@ -62,7 +94,7 @@ def decode_token(token: str) -> Optional[dict]:
     try:
         payload = jwt.decode(
             token,
-            settings.JWT_SECRET_KEY,
+            _get_jwt_secret(),
             algorithms=[settings.JWT_ALGORITHM],
         )
         return payload
@@ -72,21 +104,21 @@ def decode_token(token: str) -> Optional[dict]:
 
 
 # ================================================================
-# USER CRUD HELPERS
+# USER HELPERS (Database-independent for demo auth)
 # ================================================================
 
 async def get_user_by_email(email: str) -> Optional[UserDocument]:
-    """Fetch a user document by email address."""
-    return await UserDocument.find_one(UserDocument.email == email)
+    """Fetch the demo user by email without requiring a database."""
+    if email and email.strip().lower() == _get_demo_email():
+        return _build_demo_user()
+    return None
 
 
 async def get_user_by_id(user_id: str) -> Optional[UserDocument]:
-    """Fetch a user document by MongoDB ObjectId string."""
-    try:
-        from beanie import PydanticObjectId
-        return await UserDocument.get(PydanticObjectId(user_id))
-    except Exception:
-        return None
+    """Fetch the demo user by ID without requiring a database."""
+    if str(user_id) == DEMO_USER_ID:
+        return _build_demo_user()
+    return None
 
 
 async def create_user(
@@ -95,57 +127,23 @@ async def create_user(
     password: str,
     role: UserRole = UserRole.USER,
 ) -> UserDocument:
-    """Create and persist a new user document."""
-    existing = await get_user_by_email(email)
-    if existing:
-        raise ValueError(f"User with email '{email}' already exists.")
-
-    user = UserDocument(
-        name=name,
-        email=email,
-        hashed_password=hash_password(password),
-        role=role,
-    )
-    await user.insert()
-    logger.info(f"✅ Created user: {email} (role={role})")
-    return user
+    """Registration is disabled in database-free demo mode."""
+    raise ValueError("Database is disabled; use Demo Login.")
 
 
 async def authenticate_user(email: str, password: str) -> Optional[UserDocument]:
     """
-    Authenticate a user by email + password.
-    Returns the user document on success, None on failure.
+    Authenticate the demo user by email + password without database access.
+    Returns the UserDocument on success, None on failure.
     """
     user = await get_user_by_email(email)
-    if not user:
+    if not user or not user.is_active:
         return None
-    if not verify_password(password, user.hashed_password):
+    if not _verify_demo_password(password):
         return None
-    if not user.is_active:
-        return None
-
-    # Update last login timestamp
-    user.last_login = datetime.utcnow()
-    await user.save()
     return user
 
 
 async def bootstrap_admin() -> None:
-    """
-    Create the default admin user on startup if it doesn't exist.
-    Uses credentials from .env / settings.
-    """
-    if not settings.ADMIN_PASSWORD:
-        logger.info("ADMIN_PASSWORD not configured — skipping admin bootstrap.")
-        return
-    existing = await get_user_by_email(settings.ADMIN_EMAIL)
-    if not existing:
-        await create_user(
-            name=settings.ADMIN_NAME,
-            email=settings.ADMIN_EMAIL,
-            password=settings.ADMIN_PASSWORD,
-            role=UserRole.ADMIN,
-        )
-        logger.info(f"🔑 Admin user bootstrapped: {settings.ADMIN_EMAIL}")
-    else:
-        logger.info("👤 Admin user already exists — skipping bootstrap.")
+    """Demo authentication runs in-memory without database bootstrapping."""
+    logger.info("Demo authentication active (database-independent).")

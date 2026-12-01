@@ -24,7 +24,7 @@ export const LoginPage = () => {
       });
 
       if (res.success) {
-        navigate('/profile');
+        navigate('/overview');
       } else {
         setError(res.message || 'Login failed. Please check your credentials.');
       }

@@ -16,8 +16,9 @@ export const AuthProvider = ({ children }) => {
       }
       try {
         const res = await api.getMe();
-        if (res.success && res.data.user) {
-          setUser(res.data.user);
+        const meUser = res?.data?.user || (res?.id && res?.email ? res : null);
+        if (meUser) {
+          setUser(meUser);
         } else {
           logout();
         }
@@ -33,10 +34,17 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (credentials) => {
     const res = await api.login(credentials);
-    if (res.success && res.data) {
-      localStorage.setItem('greenpath_access_token', res.data.access_token);
-      setToken(res.data.access_token);
-      setUser(res.data.user);
+    const accessToken = res?.data?.access_token || res?.access_token;
+    const userObj = res?.data?.user || res?.user;
+    if (accessToken && userObj) {
+      localStorage.setItem('greenpath_access_token', accessToken);
+      setToken(accessToken);
+      setUser(userObj);
+      return {
+        ...res,
+        success: true,
+        data: { access_token: accessToken, user: userObj },
+      };
     }
     return res;
   };
@@ -64,8 +72,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const hasRole = (roleName) => {
-    if (!user || !user.roles) return false;
-    return user.roles.some((r) => r.toLowerCase() === roleName.toLowerCase());
+    if (!user) return false;
+    const roles = user.roles || (user.role ? [user.role] : []);
+    return roles.some((r) => r.toLowerCase() === roleName.toLowerCase());
   };
 
   return (

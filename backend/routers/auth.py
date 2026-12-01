@@ -221,3 +221,12 @@ async def deactivate_user(
     user.is_active = False
     await user.save()
     return APIResponse(success=True, message=f"User {user.email} deactivated.")
+
+
+# ================================================================
+# POST /auth/logout
+# ================================================================
+@router.post("/logout", response_model=APIResponse)
+async def logout():
+    """Stateless JWT logout confirmation."""
+    return APIResponse(success=True, message="Logged out successfully.")

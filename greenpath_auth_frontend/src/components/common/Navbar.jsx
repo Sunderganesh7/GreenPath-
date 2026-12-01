@@ -47,6 +47,13 @@ export const Navbar = () => {
 
         {isAuthenticated && (
           <nav className="flex items-center space-x-4">
+            <Link
+              to="/overview"
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-emerald-400 hover:bg-slate-900/60 transition-colors"
+            >
+              <Leaf className="w-4 h-4 text-emerald-400" />
+              <span>Platform Overview</span>
+            </Link>
             {isAdmin && (
               <>
                 <Link

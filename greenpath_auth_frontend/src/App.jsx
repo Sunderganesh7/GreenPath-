@@ -12,7 +12,8 @@ import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { VerifyOtpPage } from './pages/auth/VerifyOtpPage';
 import { ResetPasswordPage } from './pages/auth/ResetPasswordPage';
 
-// Profile Page
+// Profile & Overview Pages
+import { PlatformOverviewPage } from './pages/PlatformOverviewPage';
 import { UserProfilePage } from './pages/profile/UserProfilePage';
 
 // Admin Pages
@@ -23,7 +24,7 @@ import { LoginHistoryPage } from './pages/admin/LoginHistoryPage';
 const RootRedirect = () => {
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) return null;
-  return isAuthenticated ? <Navigate to="/profile" replace /> : <Navigate to="/login" replace />;
+  return isAuthenticated ? <Navigate to="/overview" replace /> : <Navigate to="/login" replace />;
 };
 
 export function App() {
@@ -45,6 +46,14 @@ export function App() {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               {/* Protected User Routes */}
+              <Route
+                path="/overview"
+                element={
+                  <ProtectedRoute>
+                    <PlatformOverviewPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/profile"
                 element={
