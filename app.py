@@ -1380,67 +1380,6 @@ def download_report():
         return redirect("/report")
 
 
-@app.route("/download-sample-files")
-def download_sample_files():
-    """
-    Downloads a valid ZIP archive of GreenPath AI sample images.
-    """
-    import io
-    import zipfile
-    from flask import send_file
-
-    zip_path = os.path.join(app.root_path, "static", "GreenPath_AI_Sample_Files.zip")
-    if os.path.exists(zip_path):
-        try:
-            with zipfile.ZipFile(zip_path, "r") as zf_check:
-                if zf_check.testzip() is None:
-                    return send_file(
-                        zip_path,
-                        mimetype="application/zip",
-                        as_attachment=True,
-                        download_name="GreenPath_AI_Sample_Files.zip",
-                    )
-        except Exception:
-            pass
-
-    project_root = os.path.abspath(os.path.join(app.root_path, "..", ".."))
-    drone_dir = os.path.join(project_root, "Drone-View")
-    tree_dir = os.path.join(project_root, "Tree Species")
-    repo_sample_dir = os.path.join(app.root_path, "datasets", "test", "images")
-
-    sources = []
-    if os.path.exists(drone_dir) and os.path.exists(tree_dir):
-        sources = [("Drone-View", drone_dir), ("Tree Species", tree_dir)]
-    elif os.path.exists(repo_sample_dir):
-        sources = [("Drone-View", repo_sample_dir)]
-
-    if not sources:
-        return jsonify({"success": False, "message": "Sample files directories not found."}), 404
-
-    zip_buf = io.BytesIO()
-    with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for folder_name, folder_path in sources:
-            for root, _, files in os.walk(folder_path):
-                for fname in sorted(files):
-                    file_full = os.path.join(root, fname)
-                    rel_path = os.path.relpath(file_full, folder_path)
-                    zf.write(file_full, os.path.join(folder_name, rel_path))
-
-    zip_buf.seek(0)
-    with zipfile.ZipFile(zip_buf, "r") as zf_verify:
-        bad_member = zf_verify.testzip()
-        if bad_member is not None:
-            return jsonify({"success": False, "message": f"Corrupt ZIP entry: {bad_member}"}), 500
-
-    zip_buf.seek(0)
-    return send_file(
-        zip_buf,
-        mimetype="application/zip",
-        as_attachment=True,
-        download_name="GreenPath_AI_Sample_Files.zip",
-    )
-
-
 @app.route("/tree-health")
 @login_required
 def tree_health_page():
