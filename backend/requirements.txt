@@ -18,7 +18,7 @@ python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 
 # --- AI / Computer Vision ---
-ultralytics==8.2.18
+ultralytics==8.4.90
 opencv-python-headless==4.9.0.80
 numpy==1.26.4
 Pillow==10.3.0
