@@ -52,7 +52,17 @@ os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 # Run database setup on server boot
 init_db()
 
-# Primary YOLO model is lazy-loaded once on first analysis request via detection_service._load_yolo_model()
+# Warm up primary YOLO model in a background daemon thread so Gunicorn binds $PORT immediately
+# while torch/ultralytics/best.pt finishes loading before the user's first image upload.
+def _warmup_yolo_bg():
+    try:
+        from backend.services.detection_service import _load_yolo_model
+        _load_yolo_model()
+    except Exception as _bg_err:
+        print(f"Background YOLO warmup skipped: {_bg_err}")
+
+import threading as _threading
+_threading.Thread(target=_warmup_yolo_bg, daemon=True).start()
 
 # -------------------------------
 # Authentication Decorator

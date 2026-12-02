@@ -10,6 +10,7 @@ Upgraded version of yolo_tree_detection.py with:
 import os
 import logging
 import functools
+import threading
 from typing import List, Tuple, Dict
 
 import cv2
@@ -25,40 +26,56 @@ logger = logging.getLogger(__name__)
 # LAZY MODEL LOADER (Singleton — loads only once)
 # ================================================================
 
-@functools.lru_cache(maxsize=1)
+_yolo_lock = threading.Lock()
+_yolo_model_instance = None
+
+
 def _load_yolo_model():
-    """Load YOLO model once and cache it."""
-    import torch
-    try:
-        torch.set_num_threads(1)
-    except Exception:
-        pass
-    if not getattr(torch.load, "_greenpath_patched", False):
-        _orig_load = torch.load
-        def _safe_load(*args, **kwargs):
-            kwargs["weights_only"] = False
-            return _orig_load(*args, **kwargs)
-        _safe_load._greenpath_patched = True
-        torch.load = _safe_load
+    """Load YOLO model once (thread-safe singleton) and run a tiny warmup."""
+    global _yolo_model_instance
+    if _yolo_model_instance is not None:
+        return _yolo_model_instance
 
-    from ultralytics import YOLO
+    with _yolo_lock:
+        if _yolo_model_instance is not None:
+            return _yolo_model_instance
 
-    model_path = settings.YOLO_MODEL_PATH
-    if not os.path.exists(model_path):
-        # Fallback to base YOLOv8n if custom model missing
-        fallback = "models/yolov8n.pt"
-        if os.path.exists(fallback):
-            model_path = fallback
-            logger.warning(f"⚠ Custom model not found, using fallback: {fallback}")
-        else:
-            raise FileNotFoundError(
-                f"YOLO model not found at '{model_path}'. "
-                "Please place best.pt in backend/models/"
-            )
+        import torch
+        try:
+            torch.set_num_threads(1)
+        except Exception:
+            pass
+        if not getattr(torch.load, "_greenpath_patched", False):
+            _orig_load = torch.load
+            def _safe_load(*args, **kwargs):
+                kwargs["weights_only"] = False
+                return _orig_load(*args, **kwargs)
+            _safe_load._greenpath_patched = True
+            torch.load = _safe_load
 
-    model = YOLO(model_path)
-    logger.info(f"✅ YOLO model loaded from: {model_path}")
-    return model
+        from ultralytics import YOLO
+
+        model_path = settings.YOLO_MODEL_PATH
+        if not os.path.exists(model_path):
+            fallback = "models/yolov8n.pt"
+            if os.path.exists(fallback):
+                model_path = fallback
+                logger.warning(f"⚠ Custom model not found, using fallback: {fallback}")
+            else:
+                raise FileNotFoundError(
+                    f"YOLO model not found at '{model_path}'. "
+                    "Please place best.pt in backend/models/"
+                )
+
+        model = YOLO(model_path)
+        try:
+            # Tiny 64x64 warmup so first real upload does not pay PyTorch JIT cost
+            model(np.zeros((64, 64, 3), dtype=np.uint8), imgsz=64, verbose=False)
+        except Exception:
+            pass
+        logger.info(f"✅ YOLO model loaded from: {model_path}")
+        _yolo_model_instance = model
+        return _yolo_model_instance
 
 
 # ================================================================
