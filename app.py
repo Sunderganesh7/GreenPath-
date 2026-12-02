@@ -1,6 +1,12 @@
+import os
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+os.environ.setdefault("YOLO_VERBOSE", "False")
+
 import asyncio
 from flask import Flask, render_template, jsonify, request, send_from_directory, session, redirect, url_for, flash, jsonify
-import os
 import cv2
 import random
 from dotenv import load_dotenv
@@ -52,17 +58,7 @@ os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 # Run database setup on server boot
 init_db()
 
-# Warm up primary YOLO model in a background daemon thread so Gunicorn binds $PORT immediately
-# while torch/ultralytics/best.pt finishes loading before the user's first image upload.
-def _warmup_yolo_bg():
-    try:
-        from backend.services.detection_service import _load_yolo_model
-        _load_yolo_model()
-    except Exception as _bg_err:
-        print(f"Background YOLO warmup skipped: {_bg_err}")
-
-import threading as _threading
-_threading.Thread(target=_warmup_yolo_bg, daemon=True).start()
+# Primary YOLO model is lazy-loaded once on first analysis request via detection_service._load_yolo_model()
 
 # -------------------------------
 # Authentication Decorator

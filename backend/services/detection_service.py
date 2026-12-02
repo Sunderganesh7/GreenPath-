@@ -68,11 +68,6 @@ def _load_yolo_model():
                 )
 
         model = YOLO(model_path)
-        try:
-            # Tiny 64x64 warmup so first real upload does not pay PyTorch JIT cost
-            model(np.zeros((64, 64, 3), dtype=np.uint8), imgsz=64, verbose=False)
-        except Exception:
-            pass
         logger.info(f"✅ YOLO model loaded from: {model_path}")
         _yolo_model_instance = model
         return _yolo_model_instance

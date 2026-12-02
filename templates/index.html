@@ -5654,14 +5654,26 @@
         
 
         let lastProgress = 0;
+        let pollErrors = 0;
+        const startedAt = Date.now();
 
         const pollInterval = setInterval(() => {
+            if (Date.now() - startedAt > 125000) {
+                clearInterval(pollInterval);
+                overlay.style.display = 'none';
+                alert('Analysis timed out on server. Please try again with a smaller image.');
+                return;
+            }
 
             fetch('/analysis-progress')
 
-                .then(res => res.json())
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
 
                 .then(data => {
+                    pollErrors = 0;
 
                     const progress = data.progress;
 
@@ -5704,9 +5716,12 @@
                 })
 
                 .catch(err => {
-
+                    pollErrors += 1;
                     console.error("Progress polling error:", err);
-
+                    if (pollErrors >= 10) {
+                        clearInterval(pollInterval);
+                        overlay.style.display = 'none';
+                    }
                 });
 
         }, 800);
