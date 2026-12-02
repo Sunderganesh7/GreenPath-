@@ -331,6 +331,21 @@ def get_botanical_info(species_name: str) -> Dict[str, str]:
         if not match_data.get(field) or str(match_data.get(field)).strip() == "":
             match_data[field] = "Information currently unavailable."
 
+    if not match_data.get("major_threats"):
+        cs_lower = match_data["conservation_status"].lower()
+        if "critically endangered" in cs_lower or "endangered" in cs_lower:
+            match_data["major_threats"] = "Severe habitat loss, deforestation, and overexploitation"
+        elif "vulnerable" in cs_lower:
+            match_data["major_threats"] = "Habitat loss, selective logging, and land-use conversion"
+        elif "near threatened" in cs_lower:
+            match_data["major_threats"] = "Localized habitat degradation and agricultural/urban encroachment"
+        elif "protected" in cs_lower:
+            match_data["major_threats"] = "Protected status; vulnerable to illegal harvesting and habitat disturbance"
+        elif "least concern" in cs_lower:
+            match_data["major_threats"] = "No major extinction-level threats documented in the available dataset (Least Concern)"
+        else:
+            match_data["major_threats"] = "No species-specific threats documented in the available dataset."
+
     match_data["species_name"] = clean_name
     return match_data
 

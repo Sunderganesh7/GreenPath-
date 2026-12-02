@@ -1318,82 +1318,127 @@ def environmental_report():
 @app.route("/download-report", methods=["GET", "POST"])
 @login_required
 def download_report():
-    if "current_image" not in session:
-        return redirect("/overview")
-        
+    sid = _get_sid()
+    state = _load_analysis_state(sid)
+    if not state.get("current_image"):
+        flash("Please upload and analyze an image before downloading the Environmental Report.", "error")
+        return redirect("/report")
+
     try:
         from backend.services.report_service import generate_environmental_report
-        import json
-        
+
         impact_records_json = request.form.get("impact_records", "[]") if request.method == "POST" else "[]"
         try:
             impact_records = json.loads(impact_records_json)
         except Exception:
             impact_records = []
-            
+
+        merged_session_data = {
+            **state,
+            "user": session.get("user"),
+            "base_lat": session.get("base_lat", 40.782091),
+            "base_lng": session.get("base_lng", -73.968285),
+        }
+
         # Generate the PDF report
         pdf_path = generate_environmental_report(
-            session_data=session,
+            session_data=merged_session_data,
             impact_records=impact_records,
             output_dir=OUTPUT_FOLDER,
             report_title="GreenPath AI Environmental Audit"
         )
-        
-        # Log report history in MySQL Enterprise
-        from backend.database.mysql_db import log_report
+
+        # Log report history in MySQL Enterprise (optional if DB offline)
         user_id = session.get("user", {}).get("id")
-        from backend.database.mysql_db import get_user_analyses
-        analyses = get_user_analyses(user_id)
-        analysis_id = analyses[0]["id"] if analyses else None
-        if user_id and analysis_id:
+        if user_id:
             try:
-                log_report(
-                    user_id=user_id,
-                    analysis_id=analysis_id,
-                    title="Executive Environmental Audit Report",
-                    filename=os.path.basename(pdf_path)
-                )
+                from backend.database.mysql_db import log_report, get_user_analyses
+                analyses = get_user_analyses(user_id)
+                analysis_id = analyses[0]["id"] if analyses else None
+                if analysis_id:
+                    log_report(
+                        user_id=user_id,
+                        analysis_id=analysis_id,
+                        title="Executive Environmental Audit Report",
+                        filename=os.path.basename(pdf_path)
+                    )
             except Exception:
                 pass
-                
+
         # Send PDF file to user
         from flask import send_file
-        return send_file(pdf_path, as_attachment=True, download_name=os.path.basename(pdf_path))
+        return send_file(
+            pdf_path,
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name=os.path.basename(pdf_path),
+        )
     except Exception as e:
         import logging
         logging.error(f"Failed to generate PDF report: {e}", exc_info=True)
         flash(f"Failed to generate PDF report: {str(e)}", "error")
-        return redirect("/overview")
+        return redirect("/report")
 
 
 @app.route("/download-sample-files")
 def download_sample_files():
     """
-    Downloads the unified GreenPath AI sample files archive containing:
-    - Drone-View/ (101 aerial conservation images)
-    - Tree Species/ (1573 botanical species images)
+    Downloads a valid ZIP archive of GreenPath AI sample images.
     """
-    zip_path = os.path.join(app.root_path, "static", "GreenPath_AI_Sample_Files.zip")
-    if not os.path.exists(zip_path):
-        import zipfile
-        project_root = os.path.abspath(os.path.join(app.root_path, "..", ".."))
-        drone_dir = os.path.join(project_root, "Drone-View")
-        tree_dir = os.path.join(project_root, "Tree Species")
-        if os.path.exists(drone_dir) and os.path.exists(tree_dir):
-            os.makedirs(os.path.dirname(zip_path), exist_ok=True)
-            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
-                for folder_name, folder_path in [("Drone-View", drone_dir), ("Tree Species", tree_dir)]:
-                    for root, _, files in os.walk(folder_path):
-                        for file in files:
-                            file_full = os.path.join(root, file)
-                            rel_path = os.path.relpath(file_full, folder_path)
-                            zf.write(file_full, os.path.join(folder_name, rel_path))
-        else:
-            flash("Sample files directories not found.", "error")
-            return redirect("/overview")
-
+    import io
+    import zipfile
     from flask import send_file
-    return send_file(zip_path, as_attachment=True, download_name="GreenPath_AI_Sample_Files.zip")
+
+    zip_path = os.path.join(app.root_path, "static", "GreenPath_AI_Sample_Files.zip")
+    if os.path.exists(zip_path):
+        try:
+            with zipfile.ZipFile(zip_path, "r") as zf_check:
+                if zf_check.testzip() is None:
+                    return send_file(
+                        zip_path,
+                        mimetype="application/zip",
+                        as_attachment=True,
+                        download_name="GreenPath_AI_Sample_Files.zip",
+                    )
+        except Exception:
+            pass
+
+    project_root = os.path.abspath(os.path.join(app.root_path, "..", ".."))
+    drone_dir = os.path.join(project_root, "Drone-View")
+    tree_dir = os.path.join(project_root, "Tree Species")
+    repo_sample_dir = os.path.join(app.root_path, "datasets", "test", "images")
+
+    sources = []
+    if os.path.exists(drone_dir) and os.path.exists(tree_dir):
+        sources = [("Drone-View", drone_dir), ("Tree Species", tree_dir)]
+    elif os.path.exists(repo_sample_dir):
+        sources = [("Drone-View", repo_sample_dir)]
+
+    if not sources:
+        return jsonify({"success": False, "message": "Sample files directories not found."}), 404
+
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for folder_name, folder_path in sources:
+            for root, _, files in os.walk(folder_path):
+                for fname in sorted(files):
+                    file_full = os.path.join(root, fname)
+                    rel_path = os.path.relpath(file_full, folder_path)
+                    zf.write(file_full, os.path.join(folder_name, rel_path))
+
+    zip_buf.seek(0)
+    with zipfile.ZipFile(zip_buf, "r") as zf_verify:
+        bad_member = zf_verify.testzip()
+        if bad_member is not None:
+            return jsonify({"success": False, "message": f"Corrupt ZIP entry: {bad_member}"}), 500
+
+    zip_buf.seek(0)
+    return send_file(
+        zip_buf,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name="GreenPath_AI_Sample_Files.zip",
+    )
 
 
 @app.route("/tree-health")

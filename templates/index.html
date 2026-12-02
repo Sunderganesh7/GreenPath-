@@ -8624,10 +8624,21 @@ document.addEventListener("DOMContentLoaded", function() {
         
         const consThreats = document.getElementById('conservation-threats');
         if (consThreats) {
-            if (bot.conservation_status && bot.conservation_status.toLowerCase().includes('endangered')) {
-                consThreats.textContent = 'Habitat loss, overexploitation';
+            if (bot.major_threats) {
+                consThreats.textContent = bot.major_threats;
             } else {
-                consThreats.textContent = 'No species-specific threats documented in the available dataset.';
+                const cs = (bot.conservation_status || '').toLowerCase();
+                if (cs.includes('endangered')) {
+                    consThreats.textContent = 'Severe habitat loss, deforestation, and overexploitation';
+                } else if (cs.includes('vulnerable')) {
+                    consThreats.textContent = 'Habitat loss, selective logging, and land-use conversion';
+                } else if (cs.includes('near threatened')) {
+                    consThreats.textContent = 'Localized habitat degradation and agricultural/urban encroachment';
+                } else if (cs.includes('protected')) {
+                    consThreats.textContent = 'Protected status; vulnerable to illegal harvesting and habitat disturbance';
+                } else {
+                    consThreats.textContent = 'No species-specific threats documented in the available dataset.';
+                }
             }
         }
 
