@@ -30,6 +30,7 @@ from tree_info import TREE_INFO
 from tree_distribution import calculate_tree_distribution
 from plantation_recommendation import get_plantation_recommendation
 from backend.database.mysql_db import init_db, log_analysis, get_user_analyses, get_global_stats
+from backend.services.tree_species_service import detect_tree_species
 
 # -------------------------------
 # Flask app setup
