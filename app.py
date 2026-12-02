@@ -1380,6 +1380,39 @@ def download_report():
         return redirect("/report")
 
 
+_sample_zip_lock = threading.Lock()
+
+
+@app.route("/download-sample-images")
+def download_sample_images():
+    """Stream a ZIP archive of the complete Drone + Species folder from disk."""
+    import zipfile
+    from flask import send_file
+
+    source_dir = os.path.join(BASE_DIR, "Drone + Species")
+    if not os.path.isdir(source_dir):
+        return jsonify({"success": False, "message": "Drone + Species folder not found."}), 404
+
+    zip_path = os.path.join(OUTPUT_FOLDER, "Drone_and_Species_Samples.zip")
+    with _sample_zip_lock:
+        if not os.path.exists(zip_path):
+            tmp_zip = f"{zip_path}.{uuid.uuid4().hex[:6]}.tmp"
+            with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+                for root, _, files in os.walk(source_dir):
+                    for fname in sorted(files):
+                        file_full = os.path.join(root, fname)
+                        rel_path = os.path.relpath(file_full, source_dir)
+                        zf.write(file_full, os.path.join("Drone + Species", rel_path))
+            os.replace(tmp_zip, zip_path)
+
+    return send_file(
+        zip_path,
+        mimetype="application/zip",
+        as_attachment=True,
+        download_name="Drone_and_Species_Samples.zip",
+    )
+
+
 @app.route("/tree-health")
 @login_required
 def tree_health_page():
