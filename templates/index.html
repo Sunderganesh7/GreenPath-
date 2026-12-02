@@ -5707,10 +5707,18 @@
 
                     }
 
-                    if (progress >= 6) {
-
+                    if (data.status === 'failed') {
                         clearInterval(pollInterval);
+                        overlay.style.display = 'none';
+                        alert('Analysis failed: ' + (data.error || 'Unknown error'));
+                        return;
+                    }
 
+                    if (data.status === 'completed' || progress >= 6) {
+                        clearInterval(pollInterval);
+                        if (window.__greenpathAutoReloadOnComplete) {
+                            window.location.href = window.location.pathname;
+                        }
                     }
 
                 })
@@ -5727,6 +5735,18 @@
         }, 800);
 
     }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        var currentStatus = "{{ analysis_status | default('idle') }}";
+        if (currentStatus === 'processing') {
+            window.__greenpathAutoReloadOnComplete = true;
+            showRadarLoading();
+        }
+        var currentError = {{ (analysis_error or '') | tojson }};
+        if (currentStatus === 'failed' && currentError) {
+            alert('Environmental Analysis pipeline failed: ' + currentError);
+        }
+    });
 
 
 

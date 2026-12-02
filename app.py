@@ -6,6 +6,9 @@ os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 os.environ.setdefault("YOLO_VERBOSE", "False")
 
 import asyncio
+import json
+import threading
+import uuid
 from flask import Flask, render_template, jsonify, request, send_from_directory, session, redirect, url_for, flash, jsonify
 import cv2
 import random
@@ -51,9 +54,61 @@ def get_tracker_key():
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
 OUTPUT_FOLDER = os.path.join(BASE_DIR, "outputs")
+SESSION_STORE_DIR = os.path.join(OUTPUT_FOLDER, "_sessions")
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+os.makedirs(SESSION_STORE_DIR, exist_ok=True)
+
+_session_store_lock = threading.Lock()
+_active_jobs = {}
+_active_jobs_lock = threading.Lock()
+
+
+def _get_sid() -> str:
+    sid = session.get("sid")
+    if not sid:
+        sid = uuid.uuid4().hex
+        session["sid"] = sid
+    return sid
+
+
+def _session_file_path(sid: str) -> str:
+    safe_sid = "".join(c for c in str(sid) if c.isalnum() or c in ("-", "_")) or "default"
+    return os.path.join(SESSION_STORE_DIR, f"{safe_sid}.json")
+
+
+def _load_analysis_state(sid: str) -> dict:
+    path = _session_file_path(sid)
+    with _session_store_lock:
+        if not os.path.exists(path):
+            return {}
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+
+def _save_analysis_state(sid: str, updates: dict) -> dict:
+    path = _session_file_path(sid)
+    tmp_path = f"{path}.{uuid.uuid4().hex[:6]}.tmp"
+    with _session_store_lock:
+        current = {}
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                    if isinstance(loaded, dict):
+                        current = loaded
+            except Exception:
+                current = {}
+        current.update(updates)
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(current, f)
+        os.replace(tmp_path, path)
+        return current
 
 # Run database setup on server boot
 init_db()
@@ -83,20 +138,36 @@ def request_entity_too_large(error):
 # -------------------------------
 # Core Analysis Engine
 # -------------------------------
-def run_full_analysis(image_path):
+def run_full_analysis(
+    image_path,
+    sid=None,
+    original_size=None,
+    current_image=None,
+    base_lat=40.782091,
+    base_lng=-73.968285,
+    user_info=None,
+):
     """
     Runs the complete AI analysis pipeline for the uploaded image
-    and stores the results in the Flask session.
+    and stores the results in the server-side session store.
     """
     from backend.services.detection_service import detect_trees
     import gc
     import math
 
-    key = get_tracker_key()
-    progress_tracker[key] = 1 # Step 1: YOLOv8 Detection Starting
+    if sid is None:
+        sid = _get_sid()
+    state = _load_analysis_state(sid)
+    if original_size is None:
+        original_size = state.get("original_size")
+    if current_image is None:
+        current_image = state.get("current_image") or os.path.basename(image_path)
 
-    # Retrieve original size from session to rescale coordinates back for frontend canvas
-    original_size = session.get("original_size")
+    def _set_progress(step):
+        progress_tracker[sid] = step
+        _save_analysis_state(sid, {"analysis_progress": step})
+
+    _set_progress(1) # Step 1: YOLOv8 Detection Starting
 
     # 1. Advanced Tree Health & Count Detection
     result = detect_trees(image_path, OUTPUT_FOLDER, original_size=original_size)
@@ -108,7 +179,7 @@ def run_full_analysis(image_path):
     
     name, _ = os.path.splitext(os.path.basename(image_path))
 
-    progress_tracker[key] = 2 # Step 2: Heatmap Generation Starting
+    _set_progress(2) # Step 2: Heatmap Generation Starting
 
     # 2. Generates Heatmap dynamically
     heatmap_filename = f"{name}_tree_heatmap.png"
@@ -118,7 +189,7 @@ def run_full_analysis(image_path):
         heatmap_img = create_tree_heatmap(image, boxes)
         cv2.imwrite(heatmap_filepath, heatmap_img)
         
-    progress_tracker[key] = 3 # Step 3: CV Pipeline Processing Starting
+    _set_progress(3) # Step 3: CV Pipeline Processing Starting
 
     # 3. Generates 5-stage image processing pipeline images (dynamic prefixing)
     preprocessing_pipeline(image_path, OUTPUT_FOLDER)
@@ -126,17 +197,14 @@ def run_full_analysis(image_path):
     # 4. Generates Spatial distribution
     dist = calculate_tree_distribution(image_path, boxes)
     
-    progress_tracker[key] = 4 # Step 4: Green Cover Estimation Starting
+    _set_progress(4) # Step 4: Green Cover Estimation Starting
 
     # 5. Green Cover Estimation (returns dynamic paths)
     green, non_green, green_img, non_green_img = green_cover_estimation(image_path, OUTPUT_FOLDER)
     
-    progress_tracker[key] = 5 # Step 5: Weather API and AQI Estimation Starting
+    _set_progress(5) # Step 5: Weather API and AQI Estimation Starting
     
     # 6. Live Weather & AQI API Telemetry Integration
-    base_lat = session.get("base_lat", 40.782091)
-    base_lng = session.get("base_lng", -73.968285)
-    
     try:
         from backend.services.weather_api import fetch_live_weather_and_aqi
         weather_data = fetch_live_weather_and_aqi(base_lat, base_lng)
@@ -152,9 +220,6 @@ def run_full_analysis(image_path):
             "us_aqi": 50,
             "api_latency_ms": 0
         }
-        
-    # Inject real-time weather stats into session
-    session["live_weather"] = weather_data
     
     # Environmental AQI Analysis (hybrid visual-instrumental calculation)
     aqi_result = analyze_environment(
@@ -384,8 +449,6 @@ def run_full_analysis(image_path):
             "desc": desc
         })
 
-    session["plantation_zones_data"] = plantation_zones_data
-    
     # 12. Tree health detailed list
     detections_list = []
     for det in result["detections"]:
@@ -395,16 +458,14 @@ def run_full_analysis(image_path):
             "health_status": det.health_status.value,
             "health_confidence": det.health_confidence
         })
-        
+
     # 13. Grid path planning filename & creation
     optimal_path_filename = f"{name}_optimal_path.png"
     optimal_path_filepath = os.path.join(OUTPUT_FOLDER, optimal_path_filename)
     generate_optimal_path(image_path, optimal_path_filepath)
-    
+
     # 14. GeoAI Map Coordinates offsets from central base
     mock_gps_points = []
-    base_lat = 40.782091
-    base_lng = -73.968285
     if image is not None:
         h, w, _ = image.shape
         for box in boxes:
@@ -418,74 +479,139 @@ def run_full_analysis(image_path):
                 "lng": base_lng + lng_offset,
                 "confidence": 0.94
             })
-            
-    # Save all values to session cache (preserve original full-res or converted PNG name)
-    if "current_image" not in session:
-        session["current_image"] = os.path.basename(image_path)
-    session["tree_count"] = tree_count
-    session["tree_distribution"] = dist
-    session["green"] = green
-    session["non_green"] = non_green
-    session["green_img"] = green_img
-    session["non_green_img"] = non_green_img
-    
-    # Dynamic Unique Filenames
-    session["yolo_tree_output_image"] = f"{name}_yolo_tree_output.png"
-    session["tree_heatmap_image"] = heatmap_filename
-    session["pipeline_original_image"] = f"{name}_pipeline_original.png"
-    session["pipeline_gray_image"] = f"{name}_pipeline_gray.png"
-    session["pipeline_preprocessed_image"] = f"{name}_pipeline_preprocessed.png"
-    session["pipeline_tree_mask_image"] = f"{name}_pipeline_tree_mask.png"
-    
-    # Save scientific AQI properties
-    session["aqi_result"] = aqi_result["result_string"]
-    session["aqi_score"] = aqi_result["final_score"]
-    session["aqi_value"] = aqi_result["estimated_aqi"]
-    session["aqi_category"] = aqi_result["aqi_category"]
-    session["aqi_haze_index"] = aqi_result["haze_index"]
-    session["aqi_filtration"] = aqi_result["filtration_capacity"]
-    session["aqi_color"] = aqi_result["color"]
 
-    session["co2_absorption"] = co2_absorption
-    session["eco_index"] = eco_index
-    session["eco_status"] = eco_status
-    session["heat_reduction"] = heat_reduction
-    session["final_temp"] = final_temp
-    session["cooling_level"] = cooling_level
-    session["zones"] = zones
-    session["plantation_result"] = plantation_res
-    session["detections"] = detections_list
-    session["health_summary"] = result["health_summary"]
+    # Persist all results in server-side session store (avoids 4KB browser cookie overflow)
+    user_id = (user_info or {}).get("id")
+    user_name = (user_info or {}).get("name", "Researcher")
     try:
         from backend.database.mysql_db import log_detection
-        user_id = session.get("user", {}).get("id")
-        user_name = session.get("user", {}).get("name", "Researcher")
         hs = result["health_summary"]
         health_str = f"Healthy:{hs.get('healthy',0)}, Dry:{hs.get('dry',0)}, Diseased:{hs.get('diseased',0)}, Dead:{hs.get('dead',0)}"
-        log_detection(user_id, user_name, f"/uploads/{session['current_image']}", "Forest Canopy Analysis", health_str)
+        log_detection(user_id, user_name, f"/uploads/{current_image}", "Forest Canopy Analysis", health_str)
     except Exception:
         pass
-    session["optimal_path_image"] = optimal_path_filename
-    session["mock_gps_points"] = mock_gps_points
-    progress_tracker[key] = 6 # Step 6: Analysis Complete!
+
+    _save_analysis_state(sid, {
+        "current_image": current_image,
+        "live_weather": weather_data,
+        "plantation_zones_data": plantation_zones_data,
+        "tree_count": tree_count,
+        "tree_distribution": dist,
+        "green": green,
+        "non_green": non_green,
+        "green_img": green_img,
+        "non_green_img": non_green_img,
+        "yolo_tree_output_image": f"{name}_yolo_tree_output.png",
+        "tree_heatmap_image": heatmap_filename,
+        "pipeline_original_image": f"{name}_pipeline_original.png",
+        "pipeline_gray_image": f"{name}_pipeline_gray.png",
+        "pipeline_preprocessed_image": f"{name}_pipeline_preprocessed.png",
+        "pipeline_tree_mask_image": f"{name}_pipeline_tree_mask.png",
+        "aqi_result": aqi_result["result_string"],
+        "aqi_score": aqi_result["final_score"],
+        "aqi_value": aqi_result["estimated_aqi"],
+        "aqi_category": aqi_result["aqi_category"],
+        "aqi_haze_index": aqi_result["haze_index"],
+        "aqi_filtration": aqi_result["filtration_capacity"],
+        "aqi_color": aqi_result["color"],
+        "co2_absorption": co2_absorption,
+        "eco_index": eco_index,
+        "eco_status": eco_status,
+        "heat_reduction": heat_reduction,
+        "final_temp": final_temp,
+        "cooling_level": cooling_level,
+        "zones": zones,
+        "plantation_result": plantation_res,
+        "detections": detections_list,
+        "health_summary": result["health_summary"],
+        "optimal_path_image": optimal_path_filename,
+        "mock_gps_points": mock_gps_points,
+        "analysis_status": "completed",
+        "analysis_progress": 6,
+        "analysis_error": None,
+    })
+    progress_tracker[sid] = 6 # Step 6: Analysis Complete!
+
+
+def _start_analysis_job(sid, image_path, original_size, current_image, base_lat, base_lng, user_info):
+    """Launch background analysis job once per (sid, image_path) to avoid duplicate runs."""
+    job_key = (sid, image_path)
+    with _active_jobs_lock:
+        existing = _active_jobs.get(job_key)
+        if existing and existing.is_alive():
+            return
+        def _worker():
+            try:
+                run_full_analysis(
+                    image_path,
+                    sid=sid,
+                    original_size=original_size,
+                    current_image=current_image,
+                    base_lat=base_lat,
+                    base_lng=base_lng,
+                    user_info=user_info,
+                )
+                state = _load_analysis_state(sid)
+                uid = (user_info or {}).get("id")
+                if uid and state.get("analysis_status") == "completed":
+                    try:
+                        log_analysis(
+                            user_id=uid,
+                            filename=current_image,
+                            tree_count=state.get("tree_count", 0),
+                            green_percent=state.get("green", 0),
+                            co2_absorption=state.get("co2_absorption", 0),
+                            eco_index=state.get("eco_index", 0),
+                            aqi_result=state.get("aqi_result", ""),
+                        )
+                    except Exception:
+                        pass
+            except Exception as exc:
+                import traceback
+                traceback.print_exc()
+                _save_analysis_state(sid, {
+                    "analysis_status": "failed",
+                    "analysis_progress": 6,
+                    "analysis_error": str(exc),
+                })
+                progress_tracker[sid] = 6
+            finally:
+                with _active_jobs_lock:
+                    _active_jobs.pop(job_key, None)
+
+        t = threading.Thread(target=_worker, daemon=True)
+        _active_jobs[job_key] = t
+        t.start()
 
 
 def get_dashboard_context(active_tab="overview"):
     """
-    Helper function to load the full template rendering context from session.
+    Helper function to load the full template rendering context from server-side session store.
     """
-    if session.get("current_image") and not session.get("zones"):
-        image_name = session.get("processing_image") or session["current_image"]
+    sid = _get_sid()
+    state = _load_analysis_state(sid)
+
+    if state.get("current_image") and not state.get("zones") and state.get("analysis_status") not in ("processing", "failed"):
+        image_name = state.get("processing_image") or state["current_image"]
         image_path = os.path.join(UPLOAD_FOLDER, image_name)
         if os.path.exists(image_path):
             try:
-                run_full_analysis(image_path)
+                run_full_analysis(
+                    image_path,
+                    sid=sid,
+                    original_size=state.get("original_size"),
+                    current_image=state.get("current_image"),
+                    base_lat=session.get("base_lat", 40.782091),
+                    base_lng=session.get("base_lng", -73.968285),
+                    user_info=session.get("user"),
+                )
+                state = _load_analysis_state(sid)
             except Exception:
-                session.pop("current_image", None)
-                session.pop("processing_image", None)
+                _save_analysis_state(sid, {"current_image": None, "processing_image": None})
+                state = _load_analysis_state(sid)
         else:
-            session.pop("current_image", None)
-            session.pop("processing_image", None)
+            _save_analysis_state(sid, {"current_image": None, "processing_image": None})
+            state = _load_analysis_state(sid)
 
     # Fetch MySQL Enterprise records for active profile
     user_history = []
@@ -554,7 +680,7 @@ def get_dashboard_context(active_tab="overview"):
                 candidates.append((px, py))
         return candidates
 
-    p_data = session.get("plantation_zones_data")
+    p_data = state.get("plantation_zones_data")
     needs_retrofit = (
         p_data is not None and
         p_data.get("estimated_trees", 0) > 0 and
@@ -611,7 +737,7 @@ def get_dashboard_context(active_tab="overview"):
             "eco_status": e_status
         }
         
-    current_tree_count = session.get("tree_count", 0) or 0
+    current_tree_count = state.get("tree_count", 0) or 0
     live_metrics = calculate_tree_metrics(current_tree_count)
     
     print("ECO INDEX DEBUG")
@@ -642,33 +768,33 @@ def get_dashboard_context(active_tab="overview"):
     return {
         "active_tab": active_tab,
         "tree_count": current_tree_count,
-        "uploaded_image": session.get("current_image"),
-        "tree_distribution": session.get("tree_distribution"),
-        "green": session.get("green"),
-        "non_green": session.get("non_green"),
-        "green_img": session.get("green_img"),
-        "non_green_img": session.get("non_green_img"),
-        "aqi_result": session.get("aqi_result"),
-        "aqi_score": session.get("aqi_score"),
-        "aqi_value": session.get("aqi_value"),
-        "aqi_category": session.get("aqi_category"),
-        "aqi_haze_index": session.get("aqi_haze_index"),
-        "aqi_filtration": session.get("aqi_filtration"),
-        "aqi_color": session.get("aqi_color"),
+        "uploaded_image": state.get("current_image"),
+        "tree_distribution": state.get("tree_distribution"),
+        "green": state.get("green"),
+        "non_green": state.get("non_green"),
+        "green_img": state.get("green_img"),
+        "non_green_img": state.get("non_green_img"),
+        "aqi_result": state.get("aqi_result"),
+        "aqi_score": state.get("aqi_score"),
+        "aqi_value": state.get("aqi_value"),
+        "aqi_category": state.get("aqi_category"),
+        "aqi_haze_index": state.get("aqi_haze_index"),
+        "aqi_filtration": state.get("aqi_filtration"),
+        "aqi_color": state.get("aqi_color"),
         "co2_absorption": live_metrics["co2_absorption"],
         "eco_index": live_metrics["eco_index"],
         "eco_status": live_metrics["eco_status"],
         "heat_reduction": live_metrics["heat_mitigation"],
-        "final_temp": session.get("final_temp"),
-        "cooling_level": session.get("cooling_level"),
-        "zones": session.get("zones"),
-        "plantation_result": session.get("plantation_result"),
-        "plantation_zones_data": session.get("plantation_zones_data", plantation_zones_default) or plantation_zones_default,
-        "detections": session.get("detections"),
-        "health_summary": session.get("health_summary"),
+        "final_temp": state.get("final_temp"),
+        "cooling_level": state.get("cooling_level"),
+        "zones": state.get("zones"),
+        "plantation_result": state.get("plantation_result"),
+        "plantation_zones_data": state.get("plantation_zones_data", plantation_zones_default) or plantation_zones_default,
+        "detections": state.get("detections"),
+        "health_summary": state.get("health_summary"),
         "active_species_name": session.get("active_species_name", "Tropical Canopy"),
-        "optimal_path_image": session.get("optimal_path_image"),
-        "mock_gps_points": session.get("mock_gps_points"),
+        "optimal_path_image": state.get("optimal_path_image"),
+        "mock_gps_points": state.get("mock_gps_points"),
         "historical_image": session.get("historical_image"),
         "comparison_results": session.get("comparison_results"),
         "user_history": user_history,
@@ -678,15 +804,17 @@ def get_dashboard_context(active_tab="overview"):
         "admin_logins": admin_logins,
         "active_user": session.get("user"),
         # Dynamic unique output images
-        "yolo_tree_output_image": session.get("yolo_tree_output_image", "yolo_tree_output.png"),
-        "tree_heatmap_image": session.get("tree_heatmap_image", "tree_heatmap.png"),
-        "pipeline_original_image": session.get("pipeline_original_image", "pipeline_original.png"),
-        "pipeline_gray_image": session.get("pipeline_gray_image", "pipeline_gray.png"),
-        "pipeline_preprocessed_image": session.get("pipeline_preprocessed_image", "pipeline_preprocessed.png"),
-        "pipeline_tree_mask_image": session.get("pipeline_tree_mask_image", "pipeline_tree_mask.png"),
+        "yolo_tree_output_image": state.get("yolo_tree_output_image"),
+        "tree_heatmap_image": state.get("tree_heatmap_image"),
+        "pipeline_original_image": state.get("pipeline_original_image"),
+        "pipeline_gray_image": state.get("pipeline_gray_image"),
+        "pipeline_preprocessed_image": state.get("pipeline_preprocessed_image"),
+        "pipeline_tree_mask_image": state.get("pipeline_tree_mask_image"),
         "base_lat": session.get("base_lat", 40.782091),
         "base_lng": session.get("base_lng", -73.968285),
-        "live_weather": session.get("live_weather")
+        "live_weather": state.get("live_weather"),
+        "analysis_status": state.get("analysis_status", "idle"),
+        "analysis_error": state.get("analysis_error"),
     }
 
 
@@ -892,11 +1020,21 @@ def set_coordinates():
         session["base_lng"] = lng
         
         # Re-run inference to dynamically center tree points around new clicked inspection point
-        if "current_image" in session:
-            image_name = session.get("processing_image") or session["current_image"]
+        sid = _get_sid()
+        state = _load_analysis_state(sid)
+        if state.get("current_image"):
+            image_name = state.get("processing_image") or state["current_image"]
             image_path = os.path.join(UPLOAD_FOLDER, image_name)
             if os.path.exists(image_path):
-                run_full_analysis(image_path)
+                run_full_analysis(
+                    image_path,
+                    sid=sid,
+                    original_size=state.get("original_size"),
+                    current_image=state.get("current_image"),
+                    base_lat=lat,
+                    base_lng=lng,
+                    user_info=session.get("user"),
+                )
                 
         return {"success": True, "message": "Inspection center synced successfully!"}
     except Exception as e:
@@ -906,9 +1044,14 @@ def set_coordinates():
 @app.route("/analysis-progress")
 @login_required
 def analysis_progress():
-    key = get_tracker_key()
-    progress = progress_tracker.get(key, 0)
-    return {"progress": progress}
+    sid = _get_sid()
+    state = _load_analysis_state(sid)
+    progress = state.get("analysis_progress", progress_tracker.get(sid, 0))
+    return {
+        "progress": progress,
+        "status": state.get("analysis_status", "idle"),
+        "error": state.get("analysis_error"),
+    }
 
 
 @app.route("/api-status")
@@ -992,50 +1135,44 @@ def home():
                 flash(f"Upload failed: {res['error_message']}", "error")
                 return redirect(request.url)
             
-            # Clear previous comparison/state data
+            # Clear previous comparison/state data in small cookie & server-side store
             session.pop("historical_image", None)
             session.pop("comparison_results", None)
-            session.pop("zones", None) # clear old zones to force run_full_analysis
-            
-            # Set session attributes
-            session["original_size"] = (res["width"], res["height"])
-            session["current_image"] = res["safe_filename"]
-            if res["processing_filename"] != res["safe_filename"]:
-                session["processing_image"] = res["processing_filename"]
-            else:
-                session.pop("processing_image", None)
-                
+            sid = _get_sid()
+
+            _save_analysis_state(sid, {
+                "original_size": [res["width"], res["height"]],
+                "current_image": res["safe_filename"],
+                "processing_image": res["processing_filename"] if res["processing_filename"] != res["safe_filename"] else None,
+                "zones": None,
+                "tree_count": 0,
+                "detections": None,
+                "yolo_tree_output_image": None,
+                "tree_heatmap_image": None,
+                "pipeline_original_image": None,
+                "pipeline_gray_image": None,
+                "pipeline_preprocessed_image": None,
+                "pipeline_tree_mask_image": None,
+                "optimal_path_image": None,
+                "green_img": None,
+                "non_green_img": None,
+                "analysis_status": "processing",
+                "analysis_progress": 1,
+                "analysis_error": None,
+            })
+            progress_tracker[sid] = 1
+
             image_path = os.path.join(UPLOAD_FOLDER, res["processing_filename"])
-            
-            try:
-                run_full_analysis(image_path)
-                
-                # Log run metrics inside MySQL Enterprise linked to authenticated user
-                user_id = session.get("user", {}).get("id")
-                if user_id:
-                    try:
-                        log_analysis(
-                            user_id=user_id,
-                            filename=session["current_image"],
-                            tree_count=session["tree_count"],
-                            green_percent=session["green"],
-                            co2_absorption=session["co2_absorption"],
-                            eco_index=session["eco_index"],
-                            aqi_result=session["aqi_result"]
-                        )
-                    except Exception:
-                        pass
-                flash("AI Model Inference and spatial analysis completed successfully!", "success")
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                # Clean up session state on failure
-                session.pop("current_image", None)
-                session.pop("processing_image", None)
-                session.pop("original_size", None)
-                flash(f"Environmental Analysis pipeline failed: {str(e)}", "error")
-                    
-        return redirect(request.url)
+            _start_analysis_job(
+                sid=sid,
+                image_path=image_path,
+                original_size=(res["width"], res["height"]),
+                current_image=res["safe_filename"],
+                base_lat=session.get("base_lat", 40.782091),
+                base_lng=session.get("base_lng", -73.968285),
+                user_info=session.get("user"),
+            )
+            return redirect(request.url)
 
     active_tab = request.path.strip("/") or "overview"
     return render_template("index.html", **get_dashboard_context(active_tab))
