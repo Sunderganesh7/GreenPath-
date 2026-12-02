@@ -13,7 +13,6 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "backend", 
 # -------------------------------
 # Import project modules
 # -------------------------------
-from yolo_tree_detection import detect_trees_yolo
 from tree_heatmap import create_tree_heatmap
 from preprocessing_pipeline import preprocessing_pipeline
 from green_cover import green_cover_estimation
@@ -53,12 +52,7 @@ os.makedirs(OUTPUT_FOLDER, exist_ok=True)
 # Run database setup on server boot
 init_db()
 
-# Preload primary tree-detection YOLO model once at worker startup so first upload does not time out
-try:
-    from backend.services.detection_service import _load_yolo_model
-    _load_yolo_model()
-except Exception as _yolo_boot_err:
-    print(f"Warning: primary YOLO preload skipped: {_yolo_boot_err}")
+# Primary YOLO model is lazy-loaded once on first analysis request via detection_service._load_yolo_model()
 
 # -------------------------------
 # Authentication Decorator

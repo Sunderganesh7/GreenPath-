@@ -182,8 +182,8 @@ def detect_trees(
     # YOLO default is 640. We scale it up if the image is large.
     max_dim = max(img_h, img_w)
     
-    # Cap inference size to 640 on CPU/container deployments to prevent worker timeouts (>120s) and OOM
-    dynamic_imgsz = 640
+    # Use imgsz=480 on CPU to balance tree detection accuracy with <30s Render CPU latency
+    dynamic_imgsz = 480
         
     conf_threshold = getattr(settings, 'YOLO_CONFIDENCE', 0.25)
     # Use a permissive IOU for NMS to allow overlapping trees in dense forests
@@ -220,9 +220,9 @@ def detect_trees(
     logger.info(f"Raw Detections (pre-NMS): {raw_count}")
     logger.info(f"Final Detections (post-NMS & conf): {final_count}")
     
-    # Single-pass YOLO inference at imgsz=640 keeps CPU latency well under worker timeout
+    # Single-pass YOLO inference keeps CPU latency well under worker timeout
     if final_count == 0:
-        logger.warning("0 trees detected on pass at imgsz=640.")
+        logger.warning(f"0 trees detected on pass at imgsz={dynamic_imgsz}.")
             
     logger.info("=================================")
 
