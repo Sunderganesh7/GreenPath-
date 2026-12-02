@@ -212,13 +212,15 @@ def detect_trees(
     logger.info(f"NMS IOU Threshold: {nms_iou}")
 
     # Run YOLO inference ON THE PREPROCESSED IMAGE ARRAY to ensure EXIF alignment
-    results = model(
-        image, 
-        conf=conf_threshold, 
-        iou=nms_iou,
-        imgsz=dynamic_imgsz, 
-        verbose=False
-    )
+    import torch
+    with torch.no_grad():
+        results = model(
+            image, 
+            conf=conf_threshold, 
+            iou=nms_iou,
+            imgsz=dynamic_imgsz, 
+            verbose=False
+        )
     
     # YOLO results typically have 1 item per input image
     res = results[0]
