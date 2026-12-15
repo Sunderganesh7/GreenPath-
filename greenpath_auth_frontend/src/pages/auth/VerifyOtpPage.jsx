@@ -88,7 +88,7 @@ export const VerifyOtpPage = () => {
           </p>
         </div>
 
-        <div className="glass-card p-8 shadow-2xl">
+        <div className="auth-glass-card p-8 shadow-2xl">
           {/* Debug/Demo helper banner for instant Major Project testing */}
           {devOtp && (
             <div className="mb-6 p-4 rounded-xl bg-emerald-950/80 border border-emerald-700/60 flex items-center justify-between text-emerald-300 text-xs">

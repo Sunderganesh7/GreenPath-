@@ -94,7 +94,7 @@ export const RegisterPage = () => {
           </p>
         </div>
 
-        <div className="glass-card p-8 shadow-2xl">
+        <div className="auth-glass-card p-8 shadow-2xl">
           {error && (
             <div className="mb-6 p-4 rounded-xl bg-rose-950/80 border border-rose-800/80 flex items-start space-x-3 text-rose-300 text-sm">
               <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />

@@ -47,7 +47,7 @@ export const LoginPage = () => {
       : 'https://eco-sense-ai-zeta.vercel.app/';
 
   return (
-    <div className="min-h-screen w-full bg-[#0b0f19] flex items-center justify-center p-5 relative">
+    <div className="min-h-screen w-full bg-transparent flex items-center justify-center p-5 relative">
       {/* Top-Left Navigation Button */}
       <a
         href={backToEcoSenseUrl}
@@ -68,7 +68,7 @@ export const LoginPage = () => {
       </a>
 
       {/* Centered Login Card */}
-      <div className="w-full max-w-[440px] bg-[#111827] border border-[#374151] rounded-2xl p-10 shadow-xl">
+      <div className="w-full max-w-[440px] auth-glass-card p-10">
         <div className="text-[40px] text-center mb-3 leading-none" aria-hidden="true">
           🌲
         </div>
@@ -102,7 +102,7 @@ export const LoginPage = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@university.edu"
-              className="w-full bg-[#0b0f19] border border-[#374151] rounded-lg px-3.5 py-2.5 text-[#f9fafb] text-sm placeholder-[#6b7280] focus:outline-none focus:border-[#10b981] focus:ring-[3px] focus:ring-[#10b981]/15 transition-all"
+              className="w-full bg-[rgba(4,14,9,0.58)] border border-[rgba(255,255,255,0.14)] rounded-lg px-3.5 py-2.5 text-[#f9fafb] text-sm placeholder-[#6b7280] focus:outline-none focus:border-[#10b981] focus:ring-[3px] focus:ring-[#10b981]/15 transition-all"
             />
           </div>
 
@@ -120,7 +120,7 @@ export const LoginPage = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full bg-[#0b0f19] border border-[#374151] rounded-lg px-3.5 py-2.5 text-[#f9fafb] text-sm placeholder-[#6b7280] focus:outline-none focus:border-[#10b981] focus:ring-[3px] focus:ring-[#10b981]/15 transition-all"
+              className="w-full bg-[rgba(4,14,9,0.58)] border border-[rgba(255,255,255,0.14)] rounded-lg px-3.5 py-2.5 text-[#f9fafb] text-sm placeholder-[#6b7280] focus:outline-none focus:border-[#10b981] focus:ring-[3px] focus:ring-[#10b981]/15 transition-all"
             />
           </div>
 

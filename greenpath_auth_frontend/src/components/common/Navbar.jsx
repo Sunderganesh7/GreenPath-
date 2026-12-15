@@ -31,7 +31,7 @@ export const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-slate-950/80 backdrop-blur-md border-b border-slate-800/80">
+    <header className="sticky top-0 z-50 bg-[rgba(7,22,16,0.62)] backdrop-blur-[12px] border-b border-[rgba(255,255,255,0.14)] shadow-[0_8px_32px_rgba(0,0,0,0.32),0_0_24px_rgba(16,185,129,0.08)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <Link to="/" className="flex items-center space-x-2.5 group">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-lg shadow-emerald-900/30 group-hover:scale-105 transition-transform">

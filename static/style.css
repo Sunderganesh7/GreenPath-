@@ -1,50 +1,52 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 
 :root {
-    --bg-base: #f8fafc;
-    --bg-surface: #ffffff;
-    --bg-card: #ffffff;
-    --bg-card-hover: #f1f5f9;
-    --border-color: #e2e8f0;
-    --border-color-glow: #cbd5e1;
+    --bg-base: #040e09;
+    --bg-surface: rgba(7, 22, 16, 0.62);
+    --bg-card: rgba(7, 22, 16, 0.62);
+    --bg-card-hover: rgba(10, 31, 22, 0.72);
+    --border-color: rgba(255, 255, 255, 0.14);
+    --border-color-glow: rgba(16, 185, 129, 0.35);
     
-    --primary: #059669; /* Emerald 600 */
-    --primary-glow: rgba(5, 150, 105, 0.08);
-    --primary-dark: #047857; /* Emerald 700 */
-    --primary-light: #ecfdf5; /* Emerald 50 */
+    --primary: #10b981; /* Emerald 500 */
+    --primary-glow: rgba(16, 185, 129, 0.16);
+    --primary-dark: #059669; /* Emerald 600 */
+    --primary-light: rgba(16, 185, 129, 0.12);
     
-    --accent-blue: #2563eb; /* Blue 600 */
-    --accent-blue-glow: rgba(37, 99, 235, 0.08);
+    --accent-blue: #3b82f6; /* Blue 500 */
+    --accent-blue-glow: rgba(59, 130, 246, 0.12);
     
-    --accent-orange: #d97706; /* Amber 600 */
-    --accent-red: #dc2626; /* Red 600 */
+    --accent-orange: #f59e0b; /* Amber 500 */
+    --accent-red: #ef4444; /* Red 500 */
     
-    --text-main: #0f172a; /* Slate 900 */
-    --text-muted: #64748b; /* Slate 500 */
+    --text-main: #f9fafb; /* Crisp light text over glass */
+    --text-muted: #cbd5e1; /* Muted Slate */
     
     --font-outfit: 'Outfit', sans-serif;
     --font-sans: 'Inter', sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
     
     --sidebar-width: 280px;
-    --glass-blur: none;
-    --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
-    --card-shadow-hover: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+    --glass-blur: blur(12px);
+    --glass-bg: rgba(7, 22, 16, 0.62);
+    --glass-border: 1px solid rgba(255, 255, 255, 0.14);
+    --card-shadow: 0 8px 32px rgba(0, 0, 0, 0.32), 0 0 24px rgba(16, 185, 129, 0.08);
+    --card-shadow-hover: 0 12px 36px rgba(0, 0, 0, 0.42), 0 0 28px rgba(16, 185, 129, 0.16);
     --transition-speed: 0.25s;
 }
 
 body.dark {
-    --bg-base: #0b0f19; /* Sleek Dark Blue/Black */
-    --bg-surface: #111827; /* Dark Gray */
-    --bg-card: #1f2937; /* Card Slate Gray */
-    --bg-card-hover: #374151;
-    --border-color: #374151;
-    --border-color-glow: #4b5563;
+    --bg-base: #040e09;
+    --bg-surface: rgba(7, 22, 16, 0.62);
+    --bg-card: rgba(7, 22, 16, 0.62);
+    --bg-card-hover: rgba(10, 31, 22, 0.72);
+    --border-color: rgba(255, 255, 255, 0.14);
+    --border-color-glow: rgba(16, 185, 129, 0.35);
     
     --primary: #10b981; /* Emerald 500 */
-    --primary-glow: rgba(16, 185, 129, 0.12);
+    --primary-glow: rgba(16, 185, 129, 0.16);
     --primary-dark: #059669;
-    --primary-light: rgba(16, 185, 129, 0.08);
+    --primary-light: rgba(16, 185, 129, 0.12);
     
     --accent-blue: #3b82f6; /* Blue 500 */
     --accent-blue-glow: rgba(59, 130, 246, 0.12);
@@ -53,10 +55,10 @@ body.dark {
     --accent-red: #ef4444; /* Red 500 */
     
     --text-main: #f9fafb; /* White/Gray */
-    --text-muted: #9ca3af; /* Muted Slate */
+    --text-muted: #cbd5e1; /* Muted Slate */
     
-    --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2), 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-    --card-shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.2);
+    --card-shadow: 0 8px 32px rgba(0, 0, 0, 0.32), 0 0 24px rgba(16, 185, 129, 0.08);
+    --card-shadow-hover: 0 12px 36px rgba(0, 0, 0, 0.42), 0 0 28px rgba(16, 185, 129, 0.16);
 }
 
 /* ================= RESET ================= */
@@ -67,7 +69,7 @@ body.dark {
 }
 
 body {
-    background-color: var(--bg-base);
+    background-color: #040e09;
     color: var(--text-main);
     font-family: var(--font-sans);
     min-height: 100vh;
@@ -75,29 +77,70 @@ body {
     transition: background-color var(--transition-speed), color var(--transition-speed);
 }
 
-/* Professional Soft Gradients Background */
-body::before {
-    content: "";
+/* ================= BACKGROUND VIDEO ARCHITECTURE ================= */
+.gp-video-bg {
     position: fixed;
     inset: 0;
-    background-image: 
-        radial-gradient(circle at 0% 0%, var(--primary-light), transparent 50%),
-        radial-gradient(circle at 100% 100%, var(--accent-blue-glow), transparent 50%);
-    z-index: -1;
+    z-index: 0;
+    overflow: hidden;
     pointer-events: none;
+    user-select: none;
+    background: #040e09;
+}
+
+.gp-video-element {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    opacity: 0;
+    transition: opacity 0.25s ease-out;
+}
+
+.gp-video-element.is-ready {
+    opacity: 1;
+}
+
+.gp-video-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    user-select: none;
+    background: linear-gradient(
+        180deg,
+        rgba(4, 14, 9, 0.42) 0%,
+        rgba(4, 14, 9, 0.52) 55%,
+        rgba(4, 14, 9, 0.64) 100%
+    );
+}
+
+.gp-foreground-app {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    min-height: 100vh;
 }
 
 /* ================= LAYOUT ================= */
 .app-container {
     display: flex;
     min-height: 100vh;
+    position: relative;
+    z-index: 1;
+    background: transparent;
 }
 
 /* ================= SIDEBAR ================= */
 aside.sidebar {
     width: var(--sidebar-width);
-    background: var(--bg-surface);
-    border-right: 1px solid var(--border-color);
+    background: rgba(7, 22, 16, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.32), 0 0 24px rgba(16, 185, 129, 0.08);
     position: fixed;
     top: 0;
     bottom: 0;
@@ -211,8 +254,10 @@ main.main-content {
     justify-content: space-between;
     align-items: center;
     margin-bottom: 30px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
+    background: rgba(7, 22, 16, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     padding: 16px 28px;
     border-radius: 12px;
     box-shadow: var(--card-shadow);
@@ -303,8 +348,10 @@ main.main-content {
 
 /* ================= SAAS CLEAN CARDS ================= */
 .cyber-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
+    background: rgba(7, 22, 16, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 12px;
     padding: 24px;
     transition: border-color var(--transition-speed) ease, box-shadow var(--transition-speed) ease, background-color var(--transition-speed);
@@ -798,8 +845,10 @@ input.cyber-input:focus {
 
 .species-card {
     padding: 16px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
+    background: rgba(7, 22, 16, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 12px;
     display: flex;
     flex-direction: column;
@@ -1291,8 +1340,10 @@ input.cyber-input:focus {
 }
 
 .drone-glass-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
+    background: rgba(7, 22, 16, 0.62);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 12px;
     padding: 24px;
     box-shadow: var(--card-shadow);
@@ -1305,10 +1356,11 @@ input.cyber-input:focus {
 }
 
 body.dark .drone-glass-card {
-    background: rgba(17, 24, 39, 0.65);
-    border: 1px solid rgba(16, 185, 129, 0.15); /* Sleek cyber green tint */
+    background: rgba(7, 22, 16, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     backdrop-filter: blur(12px);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--card-shadow);
 }
 
 body.dark .drone-glass-card:hover {

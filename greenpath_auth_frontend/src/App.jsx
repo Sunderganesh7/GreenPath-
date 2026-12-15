@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/common/Navbar';
+import { BackgroundVideo } from './components/common/BackgroundVideo';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { RoleRoute } from './components/common/RoleRoute';
 
@@ -31,7 +32,8 @@ export function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-white">
+        <BackgroundVideo />
+        <div className="gp-foreground-app flex flex-col text-slate-100 selection:bg-emerald-500 selection:text-white">
           <Navbar />
           <main className="flex-1">
             <Routes>
